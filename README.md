@@ -55,6 +55,13 @@ Repositório: https://github.com/Chat-Clean/chatclean-voz . A última etapa do `
 3. Domínio com HTTPS apontando para a porta 3187. O microfone do navegador só funciona com HTTPS.
 4. Abra o domínio, entre com usuário e senha e faça o roteiro da seção "Abrir o teste". Use fones.
 
+### Conversa ao vivo com IA (`/ao-vivo`)
+
+Conversa de voz real pelo navegador com a API Realtime da OpenAI (modelo `gpt-realtime-2.1`, voz `marin` por padrão), via WebRTC. O servidor só cria um segredo temporário (2 min para conectar) e executa as ferramentas: `consultar_horarios`, `reservar_horario`, `anotar_ficha`, `registrar_recusa` e `encerrar_chamada`, todas simuladas em memória (agenda com a grade da SDR, prévia da notificação ao Comercial). Instruções da Lia em `src/aovivo.js`.
+
+- Variável obrigatória: `OPENAI_API_KEY`. Opcionais: `VOZ_MODELO_REALTIME` e `VOZ_LIMITE_SESSOES_HORA` (padrão 30).
+- Cada ligação tem limite de 10 minutos no navegador. Custo por minuto de áudio da OpenAI.
+
 Continua sendo um ensaio: não liga para telefone, a agenda e a nota são simuladas e nada vai para a plataforma.
 
 ## Antes de fazer uma ligação externa
