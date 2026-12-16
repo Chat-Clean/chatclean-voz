@@ -46,6 +46,17 @@ Felix autorizou em 16/12/2026 o destino `cashclean/chatclean-voz-teste` no Easyp
 
 Referência de [Upload, Dockerfile e domínios do App Service](https://easypanel.io/docs/services/app).
 
+## Teste pelo navegador no Easypanel (modo web com senha)
+
+Repositório: https://github.com/Chat-Clean/chatclean-voz . A última etapa do `Dockerfile` (`web`) abre a interface na porta 3187 com Basic Auth.
+
+1. Servidor 1 (Hostinger), projeto `teste`, serviço App `chatclean-voz`, fonte GitHub `Chat-Clean/chatclean-voz`, ramo `main`, construtor Dockerfile.
+2. Variáveis: `VOZ_SENHA` (obrigatória, 8+ caracteres) e, se quiser, `VOZ_USUARIO` (padrão `chatclean`). Sem a senha o contêiner não sobe.
+3. Domínio com HTTPS apontando para a porta 3187. O microfone do navegador só funciona com HTTPS.
+4. Abra o domínio, entre com usuário e senha e faça o roteiro da seção "Abrir o teste". Use fones.
+
+Continua sendo um ensaio: não liga para telefone, a agenda e a nota são simuladas e nada vai para a plataforma.
+
 ## Antes de fazer uma ligação externa
 
 1. Confirmar com a equipe do canal se o VoIP fornece discagem programável e áudio bidirecional com corte da reprodução. A nota do vault descreve uso por ramal e limitações de chamadas simultâneas. Não há contrato de mídia para IA nessa documentação.

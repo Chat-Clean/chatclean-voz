@@ -31,3 +31,8 @@ FROM piloto AS easypanel
 COPY qa/verificar.js qa/
 ENV VOZ_ENSAIO_VPS=1 HOST=127.0.0.1
 HEALTHCHECK --interval=20s --timeout=5s --start-period=240s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:3187/health').then(async r=>{if(!r.ok||(await r.json()).ensaio!=='aprovado')process.exit(1)})"]
+
+# Interface web no Easypanel (última etapa = a que o painel constrói).
+# Exige a variável VOZ_SENHA; o domínio com HTTPS do painel libera o microfone no navegador.
+FROM piloto AS web
+ENV VOZ_PUBLICO=1 HOST=0.0.0.0 PORT=3187

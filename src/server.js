@@ -1,9 +1,22 @@
 const http=require('node:http')
 const fs=require('node:fs')
+const crypto=require('node:crypto')
 const {iniciar,responder,aberturas}=require('./conversa')
 const {criarMotor,vozes}=require('./audio')
 const tipos={'/':'text/html','/app.js':'text/javascript','/estilo.css':'text/css','/marca.svg':'image/svg+xml'}
 const privado=process.env.VOZ_ENSAIO_VPS==='1'
+// Modo web: interface aberta por um domínio com HTTPS, protegida por senha (Basic Auth).
+const publico=!privado&&process.env.VOZ_PUBLICO==='1'
+const usuario=process.env.VOZ_USUARIO||'chatclean'
+const senha=process.env.VOZ_SENHA||''
+if(publico&&senha.length<8){console.error('Defina VOZ_SENHA com pelo menos 8 caracteres para abrir a interface.');process.exit(1)}
+const hash=v=>crypto.createHash('sha256').update(v).digest()
+const credencial=hash(usuario+':'+senha)
+function autorizado(req){
+  const h=req.headers.authorization||''
+  if(!h.startsWith('Basic '))return false
+  return crypto.timingSafeEqual(hash(Buffer.from(h.slice(6),'base64').toString('utf8')),credencial)
+}
 const porta=privado?3187:Number(process.env.PORT||3187)
 let ensaio=privado?'preparando':undefined
 const hosts=new Set(['127.0.0.1:'+porta,'localhost:'+porta])
@@ -44,11 +57,17 @@ async function rota(req,res){
     res.statusCode=pronto&&ensaio!=='falhou'?200:503
     return enviar(res,{pronto,modo:'ensaio',telefonia:false,ensaio})
   }
-  if(!hosts.has(req.headers.host))falha(403)
+  if(publico){
+    if(!autorizado(req)){
+      res.statusCode=401
+      res.setHeader('WWW-Authenticate','Basic realm="ChatClean Voz", charset="UTF-8"')
+      return res.end()
+    }
+  }else if(!hosts.has(req.headers.host))falha(403)
   if(req.method==='GET'&&Object.hasOwn(tipos,url))return enviar(res,fs.readFileSync('public'+(url==='/'?'/index.html':url)),tipos[url]+'; charset=utf-8')
   if(req.method!=='POST'||!Object.hasOwn(schemas,url))falha(404)
-  if(req.headers.origin && req.headers.origin!=='http://'+req.headers.host)falha(403)
-  const ip=req.socket.remoteAddress
+  if(req.headers.origin && req.headers.origin!=='http://'+req.headers.host && !(publico && req.headers.origin==='https://'+req.headers.host))falha(403)
+  const ip=(publico&&String(req.headers['x-forwarded-for']||'').split(',')[0].trim())||req.socket.remoteAddress
   const limite=acessos.get(ip)||{n:0,inicio:Date.now()}
   if(Date.now()-limite.inicio>60000){limite.n=0;limite.inicio=Date.now()}
   acessos.set(ip,limite)
@@ -94,11 +113,11 @@ setInterval(()=>{
   for(const [id,s] of sess)if(Date.now()-s.toque>expira)sess.delete(id)
   for(const [ip,l] of acessos)if(Date.now()-l.inicio>60000)acessos.delete(ip)
 },60000).unref()
-servidor.listen(porta,privado?'127.0.0.1':process.env.HOST||'127.0.0.1',async()=>{
+servidor.listen(porta,privado?'127.0.0.1':publico?'0.0.0.0':process.env.HOST||'127.0.0.1',async()=>{
   try{
     await motor.falar('F4',aberturas.direta)
     pronto=true
-    console.log('Piloto iniciado. Telefonia e serviços comerciais desligados.')
+    console.log('Piloto iniciado'+(publico?' no modo web com senha':'')+'. Telefonia e serviços comerciais desligados.')
     if(privado){
       const inicio=Date.now()
       const limite=setTimeout(()=>{
