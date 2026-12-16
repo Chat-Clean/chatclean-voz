@@ -126,6 +126,7 @@ async function ligar(){
     $('dados').innerHTML='<p>Nada anotado ainda.</p>';$('agenda').innerHTML='<p>Nenhum horário consultado.</p>'
     $('nota').className='';$('nota').innerHTML='<p>A prévia da notificação aparece aqui quando a reunião for marcada.</p>'
     inicio=Date.now();relogio=setInterval(tempo,500);onda()
+    $('modelo').textContent='Modelo: '+sessao.modelo
   }catch(e){limpar();erro(e.message);status('Pronta para ligar');$('ligar').disabled=false}
 }
 function conectarSaida(stream){

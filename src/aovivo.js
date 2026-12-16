@@ -4,7 +4,9 @@
 const crypto=require('node:crypto')
 const {gerarMinutosDoDia,formatarHHMM}=require('./sdr/GradeDeHorarios')
 
-const modelo=process.env.VOZ_MODELO_REALTIME||'gpt-realtime-2.1'
+const modelo=(process.env.VOZ_MODELO_REALTIME||'gpt-realtime-2.1').trim()
+const modeloTranscricao=(process.env.VOZ_MODELO_TRANSCRICAO||'gpt-4o-mini-transcribe').trim()
+console.log('Conversa ao vivo: modelo '+modelo+', transcrição '+modeloTranscricao+(process.env.OPENAI_API_KEY?'':' (falta OPENAI_API_KEY)')+'.')
 const vozesAoVivo=['marin','coral','shimmer','sage']
 const limiteHora=Number(process.env.VOZ_LIMITE_SESSOES_HORA||30)
 const expira=20*60*1000
@@ -134,13 +136,13 @@ async function criarSessao({origem,voz}){
     headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({expires_after:{anchor:'created_at',seconds:120},session:{type:'realtime',model:modelo,
       instructions:instrucoes(origem),tools:ferramentas,tool_choice:'auto',
-      audio:{input:{transcription:{model:'gpt-4o-mini-transcribe',language:'pt'},noise_reduction:{type:'near_field'},
+      audio:{input:{transcription:{model:modeloTranscricao,language:'pt'},noise_reduction:{type:'near_field'},
         turn_detection:{type:'server_vad',silence_duration_ms:550,prefix_padding_ms:300,threshold:0.55}},
         output:{voice:voz}}}})})
   if(!r.ok){
     const txt=await r.text().catch(()=>'')
     console.error('OpenAI recusou a sessão',r.status,txt.slice(0,300))
-    throw Object.assign(new Error('openai'),{status:502,motivo:'A OpenAI recusou a sessão ('+r.status+'). Veja o log do serviço.'})
+    throw Object.assign(new Error('openai'),{status:502,motivo:'A OpenAI recusou a sessão com o modelo '+modelo+' ('+r.status+'). Confira VOZ_MODELO_REALTIME e o log do serviço.'})
   }
   const dados=await r.json()
   const id=crypto.randomUUID()
