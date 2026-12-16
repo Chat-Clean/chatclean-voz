@@ -1,0 +1,27 @@
+FROM node:24-bookworm-slim AS node
+FROM python:3.12-slim-bookworm AS modelos
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libsndfile1 ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY voz/requirements.txt voz/
+RUN pip install --no-cache-dir -r voz/requirements.txt
+COPY voz/modelos.py voz/
+RUN python voz/modelos.py
+FROM modelos AS falas
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+ENV PORT=3187 HOST=0.0.0.0 HOME=/tmp HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+COPY voz/motor.py voz/
+COPY src/sdr/ src/sdr/
+COPY src/audio.js src/agenda.js src/conversa.js src/preparar.js src/
+RUN node src/preparar.js
+FROM falas AS piloto
+COPY voz/ voz/
+COPY src/ src/
+COPY public/ public/
+COPY test/ test/
+COPY package.json ./
+USER 10001:10001
+RUN node --test
+EXPOSE 3187
+HEALTHCHECK --interval=20s --timeout=5s --start-period=60s CMD ["node","-e","fetch('http://127.0.0.1:3187/health').then(r=>{if(!r.ok)process.exit(1)})"]
+CMD ["node","src/server.js"]

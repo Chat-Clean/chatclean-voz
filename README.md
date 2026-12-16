@@ -1,0 +1,48 @@
+# ChatClean Voz
+
+Primeiro teste de voz da Lia, assistente virtual de pré-vendas. A aplicação escuta, entende um conjunto limitado de intenções e fala em português brasileiro. A chamada ocorre entre navegador e servidor Docker. Use apenas informações fictícias.
+
+## Abrir o teste
+
+Com Docker Desktop rodando, abra http://127.0.0.1:3187/ . Se o contêiner estiver parado, no PowerShell:
+
+```powershell
+Set-Location -LiteralPath 'C:/Users/chatc/OneDrive/Desktop/felixdev/chatclean-voz'
+docker compose up -d --build --wait piloto
+```
+
+No primeiro build, o Docker baixa os modelos públicos e prepara falas fixas. Pode levar vários minutos. O aquecimento dos horários do dia continua após a abertura do serviço. As mudanças de voz podem demorar alguns segundos. Para parar, use `docker compose stop piloto`.
+
+1. Selecione **Retorno de formulário** ou **Prospecção direta**. Toque em **Ouvir** para comparar o timbre na mesma frase. F4 é a escolha inicial.
+2. Inicie a simulação. Ative o microfone se quiser falar e permita o acesso no navegador. Use fones para evitar eco. Também é possível responder por texto. Ao detectar fala, a reprodução é interrompida. O botão **Interromper** permite o corte manual.
+3. Teste “Pode falar”, “A demora pra responder”, “Quanto custa?”, “Dez e meia”, “No dia seguinte” e “Sim, pode confirmar”. Confira o novo dia na prévia da nota. A agenda só oferece dias úteis e pode voltar a oferecer opções se a troca cair num sábado.
+4. Reinicie e diga “Não me ligue mais”. O ensaio termina. Não há lista real de contatos ou bloqueio entre chamadas.
+
+## O que foi aproveitado
+
+O código do projeto irmão `chatclean IA/iachatclean` na revisão local `4faf804` forneceu os arquivos puros `flow.js` e `src/domain/agendamento/GradeDeHorarios.js`, copiados para `src/sdr`. A aplicação de voz não importa o servidor, as credenciais ou os dados da instância de WhatsApp. Não há sincronização automática desses dois arquivos.
+
+- `src/conversa.js` implementa a abertura, objeções, recusa, repasse simulado e aplicação do fluxo da SDR. A voz não lê comandos internos. É uma conversa guiada por regras, sem modelo de linguagem generativo. A [proposta de prompt](docs/prompt-voz-v1.md) serve para a evolução da conversa livre.
+- `src/agenda.js` gera os horários com a grade da SDR. Cada ensaio tem sua agenda em memória. A escolha pode mudar até o aceite final. Prévia da nota no formato `onlyNote` com chave por sessão, sem envio de Push nem transferência de ticket. A nota não garante alerta visual na plataforma.
+- `src/audio.js` e `voz/motor.py` mantêm um processo de CPU com Supertonic 3, Kokoro e Whisper base. As frases fixas ficam na imagem e há cache em memória para falas da aplicação. Não armazena gravações do microfone. O turno é processado depois de uma pausa de cerca de 680 ms. Áudio novo e reconhecimento compartilham a fila. Não é streaming de telefonia.
+- `public` traz o teste com detecção local de voz e reprodução interrompível. O filtro do navegador aproxima a faixa telefônica. A comparação de timbres, os tempos do vídeo e os custos estão em [Voz e custos](docs/voz-e-custos.md).
+- A interface fica em loopback e o Compose não publica porta externa. As sessões têm identificador aleatório e expiram após 20 min de inatividade. Não há login. Não exponha o piloto publicamente. Um novo teste reinicia a agenda de demonstração.
+
+## Verificação
+
+Com Node.js 24, dentro do projeto, rode `node --test`. Com o Docker ativo, `node qa/verificar.js` verifica as seis vozes, escuta de fala fictícia, agenda e proteção básica das rotas. `node qa/interface.js` exercita eventos com DOM e áudio simulados. Os scripts de laboratório em `voz` e `qa` são para gerar amostras com texto fixo. O vídeo de referência não faz parte do projeto.
+
+Na máquina do Felix, os áudios e a página offline estão em `Downloads/ChatClean Voz`. A montagem de um minuto usa duas vozes artificiais e pausas de edição, sem medir a latência real. Para reproduzir o ensaio acústico execute `voz/lead_teste.py` na imagem com a pasta de ensaio montada em `/saida`, depois `node qa/ligacao.js`, `qa/exportar.ps1` com FFmpeg e `node qa/comparar.js`. Esse cenário verifica a troca para o dia seguinte quando há dois dias úteis em sequência.
+
+## VPS de homologação
+
+O destino precisa ser indicado. O serviço fica separado da SDR de WhatsApp. Para validar sem abrir porta pública, use Docker com Compose v2 ou superior e acesso SSH. O teste inicial limita o contêiner a três CPUs e 3.500 MB. Verifique capacidade livre antes de iniciar. Use um diretório próprio, sem arquivos de outros serviços, e confirme que a porta local 3187 não está ocupada na VPS. Com o código no servidor, execute o mesmo Compose. Use túnel SSH local para a porta remota 127.0.0.1:3187, sem manter o piloto local nessa mesma porta. Confira o estado em /health e repita os testes pelo túnel. Se for Easypanel, mantenha o serviço de ensaio privado. A imagem sozinha não impõe a publicação em loopback que o Compose configura. Nenhum domínio público foi configurado.
+
+## Antes de fazer uma ligação externa
+
+1. Confirmar com a equipe do canal se o VoIP fornece discagem programável e áudio bidirecional com corte da reprodução. A nota do vault descreve uso por ramal e limitações de chamadas simultâneas. Não há contrato de mídia para IA nessa documentação.
+2. Com um número interno autorizado, conectar telefonia de teste e medir tempo do fim da fala ao primeiro áudio de resposta, interrupções e qualidade em ambos os sentidos. Validar identificação da assistente, critérios de contato, bloqueio persistente de recusa e requisitos aplicáveis antes de qualquer campanha.
+3. Conectar conta de agenda de homologação com disponibilidade, rechecagem, reserva, reagendamento e proteção contra duplicidade. A agenda real precisa de fuso, duração e responsáveis definidos pelo Comercial.
+4. Associar o ticket autorizado, registrar a nota privada com o vendedor responsável, testar se o Comercial recebe alerta e confirmar que nada vaza ao lead. Sem resposta positiva do calendário, não anunciar reunião marcada. Homologar o comportamento de falha e de reenvio antes da produção.
+
+Referências do vault consultadas: `Projetos/chatclean-sdr-ia-externa/README.md`, `Prompts/chatclean-sdr-virtual-v3.md`, `Roteiros/cold-call-b2b-varejo-v1.md`, `Comercial/biblioteca-de-objecoes.md`, `Documentacao/canais/voip.md` e `API/referencia-endpoints.md`.

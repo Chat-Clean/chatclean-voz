@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatClean Voz · Ensaio de ligação</title>
+<link rel="icon" href="/marca.svg"><link rel="stylesheet" href="/estilo.css"><script defer src="/app.js"></script></head>
+<body>
+<header><div class="barra"><div class="logo"><img src="/marca.svg" width="36" alt="">ChatClean <span>Voz</span></div><span class="selo">Simulação local</span></div></header>
+<main>
+<section class="palco" aria-label="Conversa">
+  <div class="topo"><h1>Lia <span>Pré-vendas</span></h1><time id="tempo">00:00</time></div>
+  <canvas id="onda" height="162" aria-hidden="true"></canvas>
+  <p id="estado" role="status">Pronta para o teste</p>
+  <div id="fala" aria-live="polite">Oi, tudo bem? Aqui é a Lia, assistente virtual da ChatClean. Posso falar um minutinho?</div>
+  <div id="inicio"><button id="iniciar" class="acao">Iniciar simulação</button>
+    <p>Nenhum telefone será chamado.</p></div>
+  <div id="durante" hidden>
+    <div class="controles"><button id="micro" aria-pressed="false">Ativar microfone</button><button id="cortar">Interromper</button><button id="fim">Encerrar</button></div>
+    <form id="responder"><input id="texto" aria-label="Sua resposta" placeholder="Ou digite sua resposta" maxlength="400" autocomplete="off" required><button type="submit">Enviar</button></form>
+    <div id="atalhos"></div>
+  </div>
+  <button id="novo" hidden>Testar outra ligação</button>
+  <p id="erro" role="alert"></p>
+  <details id="historico" hidden><summary>Histórico desta simulação</summary><div id="turnos"></div></details>
+</section>
+<aside>
+  <h2>Ajustes da chamada</h2>
+  <label for="origem">Cenário</label>
+  <select id="origem"><option value="direta">Prospecção direta</option><option value="formulario">Retorno de formulário</option></select>
+  <label for="voz">Voz da Lia</label>
+  <div class="linha"><select id="voz"><option value="F4">Supertonic · F4</option><option value="F2">Supertonic · F2</option><option value="Dora">Kokoro · Dora</option><option value="F1">Supertonic · F1</option><option value="F3">Supertonic · F3</option><option value="F5">Supertonic · F5</option></select><button id="ouvir">Ouvir</button></div>
+  <label class="check"><input type="checkbox" id="telefone" checked> Simular áudio de telefone</label>
+  <hr>
+  <h2>Ficha do lead</h2><div id="dados"><p>Use dados fictícios. A ficha é preenchida durante a conversa.</p></div>
+  <hr>
+  <h2>Comercial</h2><div id="nota" aria-live="polite"><p>A prévia da nota interna aparece aqui após a confirmação.</p></div>
+</aside>
+</main>
+<footer>Ambiente isolado · Agenda simulada · Sem envio ao CRM<br>O microfone só é usado quando você ativa a escuta. A voz é processada no contêiner e descartada após cada resposta.</footer>
+</body></html>

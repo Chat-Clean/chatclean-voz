@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!voz/
+!voz/*.py
+!voz/requirements.txt
+!src/
+!src/**
+!public/
+!public/**
+!package.json
+!test/
+!test/**

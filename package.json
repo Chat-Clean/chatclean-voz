@@ -1,0 +1,7 @@
+{
+  "name": "chatclean-voz",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test", "start": "node src/server.js", "verificar": "node qa/verificar.js" }
+}

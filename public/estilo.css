@@ -1,0 +1,48 @@
+*{box-sizing:border-box}
+:root{font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#14231b;background:#f6faf7;--verde:#176543;--linha:#dbe6de;--muted:#52665b}
+body,h1,h2,p{margin:0}
+header{background:white;border-bottom:1px solid var(--linha)}
+.barra,main,footer{max-width:1140px;margin:auto;padding:0 32px}
+.barra,.logo,.linha,.topo,.controles,form,.check{display:flex;align-items:center;gap:10px}
+.barra,.topo{justify-content:space-between}
+.barra{height:78px}
+.logo{font-size:24px;font-weight:730;letter-spacing:-1.2px}
+.logo span{font-weight:420;color:var(--verde)}
+.selo{font-size:14px;color:var(--verde);background:#e4f5e8;padding:5px 12px;border-radius:20px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:40px;align-items:start;padding-top:44px}
+.palco{background:white;border:1px solid var(--linha);border-radius:26px;padding:32px 38px;text-align:center;min-height:585px}
+.topo{padding-bottom:12px}
+h1{font-size:27px;letter-spacing:-.9px}
+h1 span{font-size:15px;color:var(--muted);font-weight:450;letter-spacing:0;margin-left:6px}
+time{font-variant-numeric:tabular-nums;font-size:19px}
+canvas{width:100%;height:146px;display:block}
+#estado{color:var(--verde);font-size:15px;font-weight:600}
+#fala{max-width:590px;margin:19px auto 36px;font-size:clamp(22px,2.15vw,31px);font-weight:510;line-height:1.33;letter-spacing:-.7px;text-wrap:balance}
+button,input,select{font:inherit;color:inherit;padding:11px 14px;border:1px solid #cddcd2;border-radius:12px;min-width:0;background:white}
+button,select{cursor:pointer}button{font-weight:600}button:hover{background:#edfaf0}button:disabled{opacity:.58;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #51bd69;outline-offset:3px}
+.acao,form button,#micro[aria-pressed=true],#novo{background:var(--verde);border-color:var(--verde);color:white}
+.acao,#novo{padding:15px 28px;border-radius:32px}
+.acao:hover,form button:hover,#novo:hover{background:#104c32}
+p,footer,details{font-size:14px;color:var(--muted)}
+#inicio p{margin-top:15px}
+aside{padding:14px 6px}
+h2{font-size:19px;letter-spacing:-.5px;margin-bottom:12px}
+label{display:block;font-size:14px;font-weight:550;margin:17px 0 6px}
+select{width:100%}
+.check{font-weight:450}
+input[type=checkbox]{accent-color:var(--verde);width:18px;height:18px;margin:0}
+hr{border:0;border-top:1px solid var(--linha);margin:26px 0}
+.controles,#atalhos{justify-content:center;flex-wrap:wrap;gap:8px;font-size:14px}
+#fim,#erro{color:#a03639}
+form{margin-top:22px}form input{flex:1}
+#atalhos{display:flex;margin-top:12px}
+#atalhos button{font-size:13px;background:#f6faf7;padding:7px 11px;border-radius:22px;font-weight:450}
+#erro:not(:empty){margin-top:15px}
+details{text-align:left;margin-top:25px}summary{cursor:pointer}
+#turnos p{padding-top:12px}
+#dados p{margin-top:5px}
+#nota.ativa{padding:14px 16px;border-left:4px solid #51bd69;background:#e6f6eb;color:#164729;font-size:15px}
+footer{padding-top:26px;padding-bottom:36px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:880px){main{grid-template-columns:1fr;gap:16px;padding-top:18px}.palco{min-height:0;padding:24px 18px}canvas{height:100px}.barra,main,footer{padding-inline:16px}.barra{height:65px}.logo{font-size:20px;gap:5px}.logo img{width:30px}.selo{font-size:12px}aside{padding:12px}#fala{margin:16px auto 22px}.controles button{padding:10px}.topo h1{font-size:24px}}

@@ -1,0 +1,26 @@
+name: chatclean-voz
+services:
+  piloto:
+    build:
+      context: .
+      target: ${ETAPA:-piloto}
+    ports:
+      - "127.0.0.1:3187:3187"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=96m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 3500m
+    cpus: 3
+    pids_limit: 256
+    networks: [local]
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+networks:
+  local:
+    driver: bridge

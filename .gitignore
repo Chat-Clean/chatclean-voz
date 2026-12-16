@@ -1,0 +1,15 @@
+node_modules/
+.env*
+*.wav
+*.ogg
+*.mp3
+*.log
+*.bin
+*.onnx
+__pycache__/
+.venv/
+*.local.*
+*.pem
+*.key
+modelos/
+saida/
