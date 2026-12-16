@@ -130,19 +130,17 @@ async function ligar(){
   }catch(e){limpar();erro(e.message);status('Pronta para ligar');$('ligar').disabled=false}
 }
 function conectarSaida(stream){
-  ac??=new AudioContext()
-  const fonte=ac.createMediaStreamSource(stream)
-  analisador=ac.createAnalyser();analisador.fftSize=256
-  let ultimo=fonte
-  if($('telefone').checked){
-    for(const [tipo,hz] of [['highpass',300],['lowpass',3400]]){
-      const f=ac.createBiquadFilter();f.type=tipo;f.frequency.value=hz;ultimo.connect(f);ultimo=f
-    }
-  }
-  ultimo.connect(analisador);analisador.connect(ac.destination)
-  // O Chrome só toca streams WebRTC por Web Audio se houver um elemento <audio> ligado a eles (mudo).
-  audio.srcObject=stream;audio.muted=true
-  if(ac.state==='suspended')ac.resume()
+  // Toca direto no <audio>, como no exemplo oficial: assim o cancelamento de eco do navegador funciona
+  // e o microfone não capta a voz da Lia (o que fazia a OpenAI cortar e picotar a fala).
+  audio.srcObject=stream;audio.muted=false
+  audio.play().catch(()=>erro('Clique na página para liberar o som.'))
+  // Web Audio só para desenhar a onda (não vai para a saída de som).
+  try{
+    ac??=new AudioContext()
+    if(ac.state==='suspended')ac.resume()
+    analisador=ac.createAnalyser();analisador.fftSize=256
+    ac.createMediaStreamSource(stream).connect(analisador)
+  }catch{analisador=null}
 }
 function tempo(){
   const s=Math.floor((Date.now()-inicio)/1000)
