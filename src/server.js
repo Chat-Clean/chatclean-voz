@@ -8,8 +8,12 @@ const privado=process.env.VOZ_ENSAIO_VPS==='1'
 // Modo web: interface aberta por um domínio com HTTPS, protegida por senha (Basic Auth).
 const publico=!privado&&process.env.VOZ_PUBLICO==='1'
 const usuario=process.env.VOZ_USUARIO||'chatclean'
-const senha=process.env.VOZ_SENHA||''
-if(publico&&senha.length<8){console.error('Defina VOZ_SENHA com pelo menos 8 caracteres para abrir a interface.');process.exit(1)}
+let senha=process.env.VOZ_SENHA||''
+if(publico&&senha.length<8){
+  // Sem VOZ_SENHA: gera uma senha a cada início e mostra só no log do painel.
+  senha=crypto.randomBytes(9).toString('base64url')
+  console.log('VOZ_SENHA não definida. Acesso desta execução: usuário '+usuario+', senha '+senha+'. Defina VOZ_SENHA no Ambiente para fixar.')
+}
 const hash=v=>crypto.createHash('sha256').update(v).digest()
 const credencial=hash(usuario+':'+senha)
 function autorizado(req){

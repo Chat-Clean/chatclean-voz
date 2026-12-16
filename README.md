@@ -51,7 +51,7 @@ Referência de [Upload, Dockerfile e domínios do App Service](https://easypanel
 Repositório: https://github.com/Chat-Clean/chatclean-voz . A última etapa do `Dockerfile` (`web`) abre a interface na porta 3187 com Basic Auth.
 
 1. Servidor 1 (Hostinger), projeto `teste`, serviço App `chatclean-voz`, fonte GitHub `Chat-Clean/chatclean-voz`, ramo `main`, construtor Dockerfile.
-2. Variáveis: `VOZ_SENHA` (obrigatória, 8+ caracteres) e, se quiser, `VOZ_USUARIO` (padrão `chatclean`). Sem a senha o contêiner não sobe.
+2. Variáveis: `VOZ_SENHA` (8+ caracteres) e, se quiser, `VOZ_USUARIO` (padrão `chatclean`). Sem `VOZ_SENHA`, cada início gera uma senha nova e a mostra só no log do serviço.
 3. Domínio com HTTPS apontando para a porta 3187. O microfone do navegador só funciona com HTTPS.
 4. Abra o domínio, entre com usuário e senha e faça o roteiro da seção "Abrir o teste". Use fones.
 
