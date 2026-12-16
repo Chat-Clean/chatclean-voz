@@ -36,7 +36,15 @@ Na máquina do Felix, os áudios e a página offline estão em `Downloads/ChatCl
 
 ## VPS de homologação
 
-O destino precisa ser indicado. O serviço fica separado da SDR de WhatsApp. Para validar sem abrir porta pública, use Docker com Compose v2 ou superior e acesso SSH. O teste inicial limita o contêiner a três CPUs e 3.500 MB. Verifique capacidade livre antes de iniciar. Use um diretório próprio, sem arquivos de outros serviços, e confirme que a porta local 3187 não está ocupada na VPS. Com o código no servidor, execute o mesmo Compose. Use túnel SSH local para a porta remota 127.0.0.1:3187, sem manter o piloto local nessa mesma porta. Confira o estado em /health e repita os testes pelo túnel. Se for Easypanel, mantenha o serviço de ensaio privado. A imagem sozinha não impõe a publicação em loopback que o Compose configura. Nenhum domínio público foi configurado.
+Felix autorizou em 16/12/2026 o destino `cashclean/chatclean-voz-teste` no Easypanel da ChatClean. É um serviço novo e independente. O serviço de produção de WhatsApp `cashclean/iachatclean` e seus recursos não participam do ensaio.
+
+1. Confira a CPU, a memória disponível e o espaço para a imagem e o cache de construção na VPS compartilhada. O ensaio local do ZIP usa limite de 2 CPUs e 2.500 MiB em execução. O build precisa de acesso aos repositórios públicos dos modelos e dependências.
+2. Em PowerShell 7, use `./qa/empacotar.ps1` para gerar o ZIP a partir dos arquivos de execução. Use `./qa/testar-pacote.ps1` para construir e executar o pacote no Docker local. O teste falha se a porta não estiver vinculada a 127.0.0.1 dentro do contêiner.
+3. No projeto cashclean, confira se já há serviço homônimo. Para o serviço novo use App, fonte Upload e o arquivo `Downloads/ChatClean Voz/chatclean-voz-teste-easypanel.zip`. Use o construtor Dockerfile com o arquivo da raiz. O ZIP não contém as mídias de exemplo nem a gravação original.
+4. Mantenha uma réplica, sem domínio externo, porta publicada ou volume. Se o painel criar domínio automático para o novo serviço, desative a rota antes de implantar. O estágio final `easypanel` ouve em 127.0.0.1 no contêiner e executa a verificação ao iniciar. O Compose do desktop continua usando o estágio `piloto` para o teste interativo.
+5. Depois de implantar, procure `Ensaio privado aprovado` nos logs e o estado saudável no painel. Para verificar no terminal do próprio contêiner, execute `node qa/verificar.js`. A checagem usa fala artificial, mede o reconhecimento, baixa as seis prévias por HTTP e valida a troca de dia e a nota. Acesso pelo microfone do navegador permanece no [teste local](http://127.0.0.1:3187/). A etapa de servidor não publica a interface.
+
+Referência de [Upload, Dockerfile e domínios do App Service](https://easypanel.io/docs/services/app).
 
 ## Antes de fazer uma ligação externa
 

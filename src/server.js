@@ -3,7 +3,9 @@ const fs=require('node:fs')
 const {iniciar,responder,aberturas}=require('./conversa')
 const {criarMotor,vozes}=require('./audio')
 const tipos={'/':'text/html','/app.js':'text/javascript','/estilo.css':'text/css','/marca.svg':'image/svg+xml'}
-const porta=Number(process.env.PORT||3187)
+const privado=process.env.VOZ_ENSAIO_VPS==='1'
+const porta=privado?3187:Number(process.env.PORT||3187)
+let ensaio=privado?'preparando':undefined
 const hosts=new Set(['127.0.0.1:'+porta,'localhost:'+porta])
 const sess=new Map(), acessos=new Map()
 const expira=20*60*1000
@@ -39,8 +41,8 @@ async function rota(req,res){
   res.setHeader('Permissions-Policy','microphone=(self), camera=(), geolocation=()')
   const url=req.url
   if(req.method==='GET'&&url==='/health'){
-    res.statusCode=pronto?200:503
-    return enviar(res,{pronto,modo:'ensaio',telefonia:false})
+    res.statusCode=pronto&&ensaio!=='falhou'?200:503
+    return enviar(res,{pronto,modo:'ensaio',telefonia:false,ensaio})
   }
   if(!hosts.has(req.headers.host))falha(403)
   if(req.method==='GET'&&Object.hasOwn(tipos,url))return enviar(res,fs.readFileSync('public'+(url==='/'?'/index.html':url)),tipos[url]+'; charset=utf-8')
@@ -92,11 +94,29 @@ setInterval(()=>{
   for(const [id,s] of sess)if(Date.now()-s.toque>expira)sess.delete(id)
   for(const [ip,l] of acessos)if(Date.now()-l.inicio>60000)acessos.delete(ip)
 },60000).unref()
-servidor.listen(porta,process.env.HOST||'127.0.0.1',async()=>{
+servidor.listen(porta,privado?'127.0.0.1':process.env.HOST||'127.0.0.1',async()=>{
   try{
     await motor.falar('F4',aberturas.direta)
     pronto=true
-    console.log('Piloto disponível. Telefonia e serviços comerciais desligados.')
+    console.log('Piloto iniciado. Telefonia e serviços comerciais desligados.')
+    if(privado){
+      const inicio=Date.now()
+      const limite=setTimeout(()=>{
+        console.error('Ensaio excedeu 220 segundos.')
+        ensaio='falhou'
+      },220000)
+      try{
+        ensaio='executando'
+        await require('../qa/verificar').verificar()
+        if(ensaio==='falhou')return
+        ensaio='aprovado'
+        console.log('Ensaio privado aprovado em '+(Date.now()-inicio)+' ms.')
+      }catch(e){
+        ensaio='falhou'
+        console.error('Ensaio privado falhou.',e.code||e.name)
+      }finally{clearTimeout(limite)}
+      return
+    }
     const s=iniciar()
     for(const r of ['quero agendar','dez e meia','dia seguinte','sim']){
       responder(s,r)

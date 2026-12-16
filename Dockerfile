@@ -25,3 +25,9 @@ RUN node --test
 EXPOSE 3187
 HEALTHCHECK --interval=20s --timeout=5s --start-period=60s CMD ["node","-e","fetch('http://127.0.0.1:3187/health').then(r=>{if(!r.ok)process.exit(1)})"]
 CMD ["node","src/server.js"]
+
+# O Easypanel usa a última etapa. A aplicação de desktop continua em "piloto".
+FROM piloto AS easypanel
+COPY qa/verificar.js qa/
+ENV VOZ_ENSAIO_VPS=1 HOST=127.0.0.1
+HEALTHCHECK --interval=20s --timeout=5s --start-period=240s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:3187/health').then(async r=>{if(!r.ok||(await r.json()).ensaio!=='aprovado')process.exit(1)})"]
