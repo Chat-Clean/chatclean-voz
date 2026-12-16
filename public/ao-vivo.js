@@ -3,7 +3,7 @@
 // O servidor entrega um segredo temporário e executa as ferramentas simuladas.
 const $=id=>document.getElementById(id)
 const LIMITE_MS=10*60*1000
-let pc,dc,micStream,audio,ac,analisador,sessao,inicio,relogio,encerrando=false,falando=false
+let pc,dc,micStream,audio,ac,analisador,sessao,inicio,relogio,encerrando=false,falando=false,conv=null,mudo=false
 const parciais=new Map()
 
 function status(t){$('estado').textContent=t}
@@ -24,17 +24,18 @@ function onda(){
   if(ctx.canvas.width!==w||ctx.canvas.height!==h){ctx.canvas.width=w;ctx.canvas.height=h}
   ctx.clearRect(0,0,w,h)
   const dados=new Uint8Array(128)
-  if(analisador)analisador.getByteFrequencyData(dados)
+  if(conv){try{dados.set(conv.getOutputByteFrequencyData().slice(0,128))}catch{}}
+  else if(analisador)analisador.getByteFrequencyData(dados)
   const n=85,passo=w/n
   for(let i=0;i<n;i++){
     const x=i/(n-1)
     const forma=.85*Math.exp(-((x-.34)**2)/.012)+.48*Math.exp(-((x-.62)**2)/.022)+.19*Math.exp(-((x-.83)**2)/.003)
-    const mov=analisador?dados[Math.floor(Math.abs(i-42)*1.4)]/255:0
+    const mov=(analisador||conv)?dados[Math.floor(Math.abs(i-42)*1.4)]/255:0
     const alt=Math.min(h*.93,6+h*forma*(.18+.2*Math.sin(i*.79)**2+mov*.7))
     ctx.fillStyle=forma>.37?'#21824f':'#51bd69'
     ctx.beginPath();ctx.roundRect(passo*(i+.18),(h-alt)/2,passo*.61,alt,6);ctx.fill()
   }
-  if(pc)requestAnimationFrame(onda)
+  if(pc||conv)requestAnimationFrame(onda)
 }
 onda()
 
@@ -99,6 +100,55 @@ function evento(e){
   }
 }
 
+// ---------- ElevenLabs ----------
+const vozesGpt=[['marin','Marin (recomendada)'],['coral','Coral'],['shimmer','Shimmer'],['sage','Sage']]
+async function trocarMotor(){
+  const motor=$('motor').value, sel=$('voz')
+  erro('')
+  if(motor==='gpt'){sel.innerHTML=vozesGpt.map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');return}
+  sel.innerHTML='<option>Carregando vozes da ElevenLabs…</option>';sel.disabled=true
+  try{
+    const {vozes}=await api('/aovivo/vozes-eleven',{})
+    sel.innerHTML=vozes.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.nome)+(v.detalhe?' · '+esc(v.detalhe):'')+'</option>').join('')
+  }catch(e){sel.innerHTML='<option value="">Sem vozes</option>';erro(e.message)}
+  sel.disabled=false
+}
+function prepararTela(){
+  $('inicio').hidden=true;$('durante').hidden=false;$('novo').hidden=true
+  $('turnos').innerHTML='';$('fala').textContent='…'
+  $('dados').innerHTML='<p>Nada anotado ainda.</p>';$('agenda').innerHTML='<p>Nenhum horário consultado.</p>'
+  $('nota').className='';$('nota').innerHTML='<p>A prévia da notificação aparece aqui quando a reunião for marcada.</p>'
+  inicio=Date.now();relogio=setInterval(tempo,500)
+  $('modelo').textContent='Modelo: '+sessao.modelo
+}
+async function ligarEleven(){
+  sessao=await api('/aovivo/eleven',{origem:$('origem').value,voz:$('voz').value})
+  const {Conversation}=await import('/vendor/elevenlabs.js')
+  let n=0
+  const ferramentaEleven=nome=>async params=>{
+    status('Consultando o sistema…')
+    let r
+    try{r=await api('/aovivo/ferramenta',{id:sessao.id,nome,args:JSON.stringify(params||{})})}
+    catch{r={saida:{ok:false,erro:'Sistema indisponível.'}}}
+    if(nome==='consultar_horarios')mostrarOpcoes(r.saida)
+    painel(r.painel)
+    if(r.encerrar){encerrando=true;status('Lia está se despedindo…');setTimeout(()=>desligar('Ligação encerrada pela Lia.'),3000)}
+    return JSON.stringify(r.saida)
+  }
+  conv=await Conversation.startSession({
+    conversationToken:sessao.token,connectionType:'webrtc',
+    workletPaths:{rawAudioProcessor:'/vendor/elevenlabs/raw-audio-processor.js',audioConcatProcessor:'/vendor/elevenlabs/audio-concat-processor.js'},
+    overrides:{agent:{prompt:{prompt:sessao.prompt},firstMessage:sessao.primeira,language:'pt-br'},tts:{voiceId:sessao.voz}},
+    clientTools:Object.fromEntries(['consultar_horarios','reservar_horario','anotar_ficha','registrar_recusa','encerrar_chamada'].map(t=>[t,ferramentaEleven(t)])),
+    onModeChange:({mode})=>{if(!encerrando)status(mode==='speaking'?'Lia falando':'Sua vez')},
+    onMessage:m=>{const quem=(m.role==='agent'||m.source==='ai')?'lia':'voce';if(m.message?.trim())linha('el'+(n++),quem,m.message.trim(),false)},
+    onError:(msg)=>{console.warn('ElevenLabs',msg);erro(typeof msg==='string'?msg:'Erro na ElevenLabs.')},
+    onDisconnect:()=>{if(conv)desligar('Ligação encerrada.')},
+  })
+  sessao.token=null
+  prepararTela();onda()
+}
+
 // ---------- ligação ----------
 async function ligar(){
   erro('');$('ligar').disabled=true;status('Preparando a ligação…')
@@ -106,6 +156,12 @@ async function ligar(){
   try{
     micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
   }catch{erro('Permita o microfone no navegador para conversar.');$('ligar').disabled=false;status('Pronta para ligar');return}
+  if($('motor').value==='eleven'){
+    // O SDK da ElevenLabs abre o microfone por conta própria.
+    micStream?.getTracks().forEach(t=>t.stop());micStream=null
+    try{await ligarEleven()}catch(e){limpar();erro(e.message);status('Pronta para ligar');$('ligar').disabled=false}
+    return
+  }
   try{
     sessao=await api('/aovivo/sessao',{origem:$('origem').value,voz:$('voz').value})
     pc=new RTCPeerConnection()
@@ -121,12 +177,7 @@ async function ligar(){
     if(!r.ok)throw new Error('A OpenAI não aceitou a conexão ('+r.status+').')
     await pc.setRemoteDescription({type:'answer',sdp:await r.text()})
     sessao.segredo=null
-    $('inicio').hidden=true;$('durante').hidden=false;$('novo').hidden=true
-    $('turnos').innerHTML='';$('fala').textContent='…'
-    $('dados').innerHTML='<p>Nada anotado ainda.</p>';$('agenda').innerHTML='<p>Nenhum horário consultado.</p>'
-    $('nota').className='';$('nota').innerHTML='<p>A prévia da notificação aparece aqui quando a reunião for marcada.</p>'
-    inicio=Date.now();relogio=setInterval(tempo,500);onda()
-    $('modelo').textContent='Modelo: '+sessao.modelo
+    prepararTela();onda()
   }catch(e){limpar();erro(e.message);status('Pronta para ligar');$('ligar').disabled=false}
 }
 function conectarSaida(stream){
@@ -152,10 +203,11 @@ function limpar(){
   try{dc?.close()}catch{}
   try{pc?.close()}catch{}
   micStream?.getTracks().forEach(t=>t.stop())
-  pc=dc=micStream=null;analisador=null;encerrando=false
+  const c=conv;conv=null;try{c?.endSession()}catch{}
+  pc=dc=micStream=null;analisador=null;encerrando=false;mudo=false
 }
 function desligar(msg){
-  if(!pc)return
+  if(!pc&&!conv)return
   limpar()
   status(msg||'Ligação encerrada')
   $('durante').hidden=true;$('novo').hidden=false;$('ligar').disabled=false
@@ -164,7 +216,9 @@ function desligar(msg){
 $('ligar').onclick=ligar
 $('novo').onclick=()=>{$('novo').hidden=true;$('inicio').hidden=false;ligar()}
 $('fim').onclick=()=>desligar('Você desligou.')
+$('motor').onchange=trocarMotor
 $('mudo').onclick=()=>{
+  if(conv){mudo=!mudo;conv.setMicMuted(mudo);$('mudo').setAttribute('aria-pressed',String(mudo));$('mudo').textContent=mudo?'Microfone silenciado':'Silenciar meu microfone';return}
   const t=micStream?.getAudioTracks()[0];if(!t)return
   t.enabled=!t.enabled
   $('mudo').setAttribute('aria-pressed',String(!t.enabled))

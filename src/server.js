@@ -4,7 +4,8 @@ const crypto=require('node:crypto')
 const {iniciar,responder,aberturas}=require('./conversa')
 const {criarMotor,vozes}=require('./audio')
 const aovivo=require('./aovivo')
-const tipos={'/':'text/html','/app.js':'text/javascript','/estilo.css':'text/css','/marca.svg':'image/svg+xml','/ao-vivo':'text/html','/ao-vivo.js':'text/javascript'}
+const tipos={'/':'text/html','/app.js':'text/javascript','/estilo.css':'text/css','/marca.svg':'image/svg+xml','/ao-vivo':'text/html','/ao-vivo.js':'text/javascript',
+  '/vendor/elevenlabs.js':'text/javascript','/vendor/elevenlabs/raw-audio-processor.js':'text/javascript','/vendor/elevenlabs/audio-concat-processor.js':'text/javascript'}
 const arquivos={'/':'/index.html','/ao-vivo':'/ao-vivo.html'}
 const privado=process.env.VOZ_ENSAIO_VPS==='1'
 // Modo web: interface aberta por um domínio com HTTPS, protegida por senha (Basic Auth).
@@ -55,9 +56,9 @@ async function corpo(req){
   if(!b||Array.isArray(b)||typeof b!=='object')falha(400)
   return b
 }
-const schemas={'/aovivo/sessao':['origem','voz'],'/aovivo/ferramenta':['id','nome','args'],'/iniciar':['origem'],'/previa':['voz'],'/ouvir':['id','turno','pcm'],'/turno':['id','turno','texto'],'/fala':['id','turno','parte','voz'],'/fechar':['id']}
+const schemas={'/aovivo/sessao':['origem','voz'],'/aovivo/eleven':['origem','voz'],'/aovivo/vozes-eleven':[],'/aovivo/ferramenta':['id','nome','args'],'/iniciar':['origem'],'/previa':['voz'],'/ouvir':['id','turno','pcm'],'/turno':['id','turno','texto'],'/fala':['id','turno','parte','voz'],'/fechar':['id']}
 async function rota(req,res){
-  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://api.openai.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://api.openai.com https://*.elevenlabs.io wss://*.elevenlabs.io; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Permissions-Policy','microphone=(self), camera=(), geolocation=()')
@@ -84,6 +85,8 @@ async function rota(req,res){
   const b=await corpo(req)
   if(Object.keys(b).some(k=>!schemas[url].includes(k))||schemas[url].some(k=>!Object.hasOwn(b,k)))falha(400)
   if(url==='/aovivo/sessao')return enviar(res,await aovivo.criarSessao(b))
+  if(url==='/aovivo/eleven')return enviar(res,await aovivo.criarSessaoEleven(b))
+  if(url==='/aovivo/vozes-eleven')return enviar(res,{vozes:await aovivo.listarVozesEleven()})
   if(url==='/aovivo/ferramenta'){
     if(typeof b.id!=='string'||typeof b.nome!=='string'||typeof b.args!=='string'||b.args.length>4000)falha(400)
     return enviar(res,aovivo.executar(b))

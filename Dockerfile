@@ -1,4 +1,14 @@
 FROM node:24-bookworm-slim AS node
+# SDK da ElevenLabs para o navegador, montado no build (não fica no repositório).
+FROM node:24-bookworm-slim AS sdk
+WORKDIR /sdk
+RUN npm init -y >/dev/null && npm install --no-audit --no-fund @elevenlabs/client@1.43.0 esbuild@0.28.2 \
+ && printf "export {Conversation} from '@elevenlabs/client'\n" > entrada.mjs \
+ && npx esbuild entrada.mjs --bundle --format=esm --minify --outfile=out/elevenlabs.js \
+ && mkdir -p out/elevenlabs \
+ && cp node_modules/@elevenlabs/client/worklets/rawAudioProcessor.js out/elevenlabs/raw-audio-processor.js \
+ && cp node_modules/@elevenlabs/client/worklets/audioConcatProcessor.js out/elevenlabs/audio-concat-processor.js \
+ && cp node_modules/@elevenlabs/client/LICENSE out/elevenlabs/LICENSE
 FROM python:3.12-slim-bookworm AS modelos
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
@@ -18,6 +28,7 @@ FROM falas AS piloto
 COPY voz/ voz/
 COPY src/ src/
 COPY public/ public/
+COPY --from=sdk /sdk/out/ public/vendor/
 COPY test/ test/
 COPY package.json ./
 USER 10001:10001

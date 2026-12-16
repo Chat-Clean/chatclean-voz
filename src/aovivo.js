@@ -85,7 +85,7 @@ const cenarios={
     contexto:'Retorno de formulário. Dados fictícios do formulário: nome Mariana, empresa Ateliê Exemplo, loja de roupas em Natal, 4 pessoas no atendimento, pediu demonstração no site ontem. Use esses dados e não pergunte de novo o que já sabe.'},
 }
 
-function instrucoes(origem){
+function instrucoes(origem,{eleven=false}={}){
   const c=cenarios[origem]
   const hoje=hojeLocal()
   return `# Papel
@@ -118,7 +118,7 @@ Tudo é um teste com dados fictícios: nada é enviado de verdade. Trate o que o
 
 # Cenário
 ${c.contexto}
-Comece a ligação exatamente com: "${c.abertura}"`
+${eleven?'Você já abriu a ligação com: "'+c.abertura+'". Continue a partir da resposta do lead.':'Comece a ligação exatamente com: "'+c.abertura+'"'}`
 }
 
 function limpar(){
@@ -145,10 +145,97 @@ async function criarSessao({origem,voz}){
     throw Object.assign(new Error('openai'),{status:502,motivo:'A OpenAI recusou a sessão com o modelo '+modelo+' ('+r.status+'). Confira VOZ_MODELO_REALTIME e o log do serviço.'})
   }
   const dados=await r.json()
+  return {id:novaSessao(origem),segredo:dados.value,modelo}
+}
+
+function novaSessao(origem){
   const id=crypto.randomUUID()
   sessoes.set(id,{id,origem,toque:Date.now(),ocupados:new Set(),lead:origem==='formulario'?{nome:'Mariana',empresa:'Ateliê Exemplo',segmento:'Loja de roupas',equipe:'4 atendentes'}:{},reserva:null,nota:null,recusa:false,resultado:null})
   criadas.push(Date.now())
-  return {id,segredo:dados.value,modelo}
+  return id
+}
+
+// ---------------- ElevenLabs Agents ----------------
+// Um agente "ChatClean Voz - Lia (teste)" é criado (ou reaproveitado) na conta da chave.
+// Cada ligação manda por cima o roteiro do cenário, a primeira fala e a voz escolhida.
+const ELEVEN='https://api.elevenlabs.io'
+const nomeAgente='ChatClean Voz - Lia (teste)'
+const llmEleven=()=> (process.env.ELEVENLABS_LLM||'gpt-5.4-mini').trim()
+const ttsEleven=()=> (process.env.ELEVENLABS_TTS_MODEL||'eleven_v3_conversational').trim()
+let agenteEleven=null, vozesCache=null
+
+function falhaEleven(msg,status=502){return Object.assign(new Error('eleven'),{status,motivo:msg})}
+async function eleven(caminho,opcoes={}){
+  const r=await fetch(ELEVEN+caminho,{...opcoes,headers:{'xi-api-key':process.env.ELEVENLABS_API_KEY,'Content-Type':'application/json',...(opcoes.headers||{})}})
+  const txt=await r.text()
+  if(!r.ok){
+    console.error('ElevenLabs',opcoes.method||'GET',caminho.split('?')[0],r.status,txt.slice(0,400))
+    throw falhaEleven('A ElevenLabs recusou o pedido ('+r.status+'). Veja o log do serviço.')
+  }
+  return txt?JSON.parse(txt):{}
+}
+// Ferramentas no formato de "client tools" da ElevenLabs (toda propriedade precisa de descrição).
+function ferramentasEleven(){
+  return ferramentas.map(f=>{
+    const props={}
+    for(const [k,v] of Object.entries(f.parameters.properties||{}))
+      props[k]={type:'string',description:v.description||('Valor de '+k+' informado pelo lead'),...(v.enum?{enum:v.enum}:{})}
+    return {type:'client',name:f.name,description:f.description,expects_response:true,response_timeout_secs:20,
+      parameters:{type:'object',properties:props,required:f.parameters.required||[]}}
+  })
+}
+function configAgente(voz){
+  return {name:nomeAgente,
+    conversation_config:{
+      agent:{first_message:cenarios.direta.abertura,language:'pt-br',
+        prompt:{prompt:instrucoes('direta',{eleven:true}),llm:llmEleven(),temperature:0.6,tools:ferramentasEleven()}},
+      tts:{model_id:ttsEleven(),...(voz?{voice_id:voz}:{})},
+      conversation:{max_duration_seconds:600}},
+    platform_settings:{overrides:{conversation_config_override:{
+      agent:{first_message:true,language:true,prompt:{prompt:true}},tts:{voice_id:true}}}}}
+}
+async function listarVozesEleven(){
+  if(!process.env.ELEVENLABS_API_KEY)throw falhaEleven('Falta a variável ELEVENLABS_API_KEY no servidor.',503)
+  if(vozesCache&&Date.now()-vozesCache.em<600000)return vozesCache.lista
+  const d=await eleven('/v1/voices')
+  const nota=v=>{const l=v.labels||{},t=JSON.stringify(l).toLowerCase()+' '+(v.name||'').toLowerCase()
+    return (/brazil|brasil|pt-br|portugu/.test(t)?2:0)+(l.gender==='female'?1:0)}
+  const lista=(d.voices||[]).map(v=>({id:v.voice_id,nome:v.name,detalhe:[v.labels?.gender==='female'?'feminina':v.labels?.gender==='male'?'masculina':'',v.labels?.accent,v.labels?.language].filter(Boolean).join(' · '),nota:nota(v)}))
+    .sort((a,b)=>b.nota-a.nota||a.nome.localeCompare(b.nome)).slice(0,60)
+  const padrao=(process.env.ELEVENLABS_VOICE_ID||'').trim()
+  if(padrao){const i=lista.findIndex(v=>v.id===padrao);if(i>0)lista.unshift(...lista.splice(i,1));else if(i<0)lista.unshift({id:padrao,nome:'Voz do Ambiente (ELEVENLABS_VOICE_ID)',detalhe:'',nota:9})}
+  vozesCache={em:Date.now(),lista}
+  return lista
+}
+async function garantirAgente(voz){
+  if(agenteEleven)return agenteEleven
+  const fixo=(process.env.ELEVENLABS_AGENT_ID||'').trim()
+  let id=fixo
+  if(!id){
+    const lista=await eleven('/v1/convai/agents?page_size=30&search='+encodeURIComponent(nomeAgente))
+    id=(lista.agents||[]).find(a=>a.name===nomeAgente)?.agent_id
+  }
+  if(id){
+    await eleven('/v1/convai/agents/'+id,{method:'PATCH',body:JSON.stringify(configAgente(voz))})
+    console.log('ElevenLabs: agente '+id+' atualizado (LLM '+llmEleven()+', voz '+ttsEleven()+').')
+  }else{
+    const novo=await eleven('/v1/convai/agents/create',{method:'POST',body:JSON.stringify(configAgente(voz))})
+    id=novo.agent_id
+    console.log('ElevenLabs: agente '+id+' criado (LLM '+llmEleven()+', voz '+ttsEleven()+').')
+  }
+  agenteEleven=id
+  return id
+}
+async function criarSessaoEleven({origem,voz}){
+  if(!process.env.ELEVENLABS_API_KEY)throw falhaEleven('Falta a variável ELEVENLABS_API_KEY no servidor.',503)
+  if(!cenarios[origem]||typeof voz!=='string'||!/^[A-Za-z0-9]{8,40}$/.test(voz))throw Object.assign(new Error('pedido'),{status:400})
+  limpar()
+  if(criadas.length>=limiteHora||sessoes.size>=20)throw Object.assign(new Error('limite'),{status:429,motivo:'Limite de conversas por hora atingido. Tente mais tarde.'})
+  const agente=await garantirAgente(voz)
+  const t=await eleven('/v1/convai/conversation/token?agent_id='+encodeURIComponent(agente))
+  if(!t.token)throw falhaEleven('A ElevenLabs não devolveu o token da conversa.')
+  return {id:novaSessao(origem),token:t.token,prompt:instrucoes(origem,{eleven:true}),primeira:cenarios[origem].abertura,voz,
+    modelo:'ElevenLabs '+ttsEleven()+' + '+llmEleven()}
 }
 
 function painel(s){return {lead:s.lead,reserva:s.reserva,nota:s.nota,recusa:s.recusa,resultado:s.resultado}}
@@ -170,4 +257,4 @@ function executar({id,nome,args}){
   return {saida,painel:painel(s),encerrar:nome==='encerrar_chamada'}
 }
 
-module.exports={criarSessao,executar,vozesAoVivo,instrucoes,consultar,reservar,_sessoes:sessoes}
+module.exports={criarSessao,criarSessaoEleven,listarVozesEleven,configAgente,executar,vozesAoVivo,instrucoes,consultar,reservar,_sessoes:sessoes}
