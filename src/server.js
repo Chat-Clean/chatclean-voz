@@ -9,10 +9,13 @@ const privado=process.env.VOZ_ENSAIO_VPS==='1'
 const publico=!privado&&process.env.VOZ_PUBLICO==='1'
 const usuario=process.env.VOZ_USUARIO||'chatclean'
 let senha=process.env.VOZ_SENHA||''
-if(publico&&senha.length<8){
-  // Sem VOZ_SENHA: gera uma senha a cada início e mostra só no log do painel.
-  senha=crypto.randomBytes(9).toString('base64url')
+if(publico&&!senha){
+  // Sem VOZ_SENHA: gera uma senha a cada início (sem letras ou números parecidos) e mostra só no log do painel.
+  const alfabeto='abcdefghjkmnpqrstuvwxyz23456789'
+  senha=Array.from(crypto.randomBytes(10),b=>alfabeto[b%alfabeto.length]).join('')
   console.log('VOZ_SENHA não definida. Acesso desta execução: usuário '+usuario+', senha '+senha+'. Defina VOZ_SENHA no Ambiente para fixar.')
+}else if(publico){
+  console.log('Acesso com a senha de VOZ_SENHA (usuário '+usuario+').'+(senha.length<8?' Aviso: senha curta, troque por uma de 8 caracteres ou mais.':''))
 }
 const hash=v=>crypto.createHash('sha256').update(v).digest()
 const credencial=hash(usuario+':'+senha)
